@@ -1,0 +1,55 @@
+Qwen
+whisper
+kokoro
+
+Qwen 0,5
+ollama run qwen2.5:0.5b
+
+
+Qwen 2b
+ollama run qwen3-vl:2b
+
+
+cd C:\tts_kokoro && venv\Scripts\activate
+
+python teste_ollama.py
+
+
+python assistente.py
+
+
+pip install faster-whisper sounddevice numpy scipy
+
+
+
+python whisper_mic.py
+whisper_mic.py
+
+Qwen
+whisper
+kokoro
+
+Qwen 0,5
+ollama run qwen2.5:0.5b
+
+
+Qwen 2b
+ollama run qwen3-vl:2b
+
+
+cd C:\tts_kokoro && venv\Scripts\activate
+
+assistente2.py
+cd C:\tts_kokoro && venv\Scripts\activate && python assistente2.py
+
+
+
+cd C:\tts_kokoro && venv\Scripts\activate && python assistente3.py
+
+cd C:\tts_kokoro && venv\Scripts\activate && python assistente4.py
+
+
+IA rapido porem voz lenta e não escuta 
+cd C:\tts_kokoro && venv\Scripts\activate && python assistente5.py
+
+python whisper_mic.py

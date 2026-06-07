@@ -1,0 +1,118 @@
+================================================================================
+DOCUMENTAÇÃO DO SISTEMA - TCC7 (Eai_estoque)
+================================================================================
+
+CONTEXTO GERAL DO PROJETO:
+O "TCC7" é um sistema robótico distribuído de Visão Computacional, Animação e Síntese de Voz[cite: 72]. Ele não é um código monolítico, mas sim uma arquitetura de microsserviços rodando localmente no Windows[cite: 73]. O sistema detecta rostos, calcula distâncias, salva interações em um banco de dados, gera fala e anima um rosto virtual em uma matriz de LEDs[cite: 74].
+
+================================================================================
+1. AMBIENTE VIRTUAL E DEPENDÊNCIAS
+================================================================================
+Criar um ambiente virtual (venv) é a melhor prática de engenharia de software[cite: 156]. Isso cria uma "bolha" isolada no seu computador, garantindo que atualizações do Windows ou outros projetos não quebrem as bibliotecas[cite: 156]. O projeto roda na pasta `C:\Users\gonca\OneDrive\Desktop\TCC\TCC7`[cite: 75].
+
+Instalação Rápida (com a venv ativada):
+pip install -r requirements.txt [cite: 163]
+
+Bibliotecas principais utilizadas via pip: opencv-python, numpy, gTTS, pygame, psutil, colorama[cite: 76].
+Bibliotecas nativas do Python: tkinter, sqlite3, socket, threading, json, time, math, os, subprocess e winsound[cite: 77].
+
+================================================================================
+2. MAPEAMENTO DE REDE UDP (Localhost 127.0.0.1)
+================================================================================
+O sistema usa o protocolo UDP em localhost (127.0.0.1) para comunicação em tempo real[cite: 102].
+
+* PORTA 5005: Recebe telemetria visual para mover os olhos na interface[cite: 78].
+* PORTA 5006: Recebe textos via rede para transformar em áudio (Motor TTS)[cite: 80].
+* PORTA 5007: Recebe gatilhos ("INICIOU_FALA" e "TERMINOU_FALA") para sincronizar a animação da boca[cite: 81].
+* PORTA 5008: Recebe telemetria visual paralela para salvar no Banco de Dados (Alterado de 5005 para 5008 para evitar erro WinError no Windows)[cite: 79].
+* PORTA 5009: Recebe dados da visão para o Gravador Inteligente saber quem está na frente da câmera[cite: 168].
+* PORTA 5010: Recebe status de voz do Motor TTS para mutar o microfone e evitar eco (Anti-loop).
+
+================================================================================
+3. OS 7 MÓDULOS DA ARQUITETURA + SUPERVISOR
+================================================================================
+
+MÓDULO 1: Visão Computacional (`angulo5.py`)
+O cérebro visual. Captura a webcam, usa a IA YuNet para detectar o rosto e SFace para reconhecimento biométrico[cite: 83]. Ele calcula a distância do alvo usando trigonometria com a distância focal e possui uma "Memória Espacial" para manter o rastreio ativo se a IA falhar por um instante[cite: 84]. Empacota os dados em JSON e faz broadcast para as portas 5005, 5008 e 5009[cite: 85, 168].
+
+MÓDULO 2: Interface Gráfica e IHM (`interface3.py`)
+Usa Tkinter para simular uma matriz de LEDs 16x16 com multithreading[cite: 86]. A thread principal pisca os olhos; a thread 1 escuta a porta 5005 para mover os olhos acompanhando a pessoa; a thread 2 escuta a porta 5007 para animar a boca quando o robô fala[cite: 87, 88].
+
+MÓDULO 3: Persistência de Dados (`salvador_banco.py`)
+Salva o histórico em SQLite[cite: 89]. Possui um "Filtro Anti-Spam" lógico: memoriza a última pessoa vista e só salva no banco quando ocorre uma mudança de estado (ex: alvo novo ou alvo perdido), economizando processamento[cite: 90].
+
+MÓDULO 4: Gravador Inteligente (`gravador_inteligente.py`)
+Monitora duas fontes de dados: volume do microfone e alvo da câmera[cite: 170]. Se o alvo for conhecido e o volume ultrapassar o Threshold (sem o robô estar falando), ele grava um arquivo .wav com o nome do alvo e o timestamp[cite: 172, 176].
+
+MÓDULO 5: Transcritor Speech-to-Text (`transcritor.py`)
+Vigia a pasta "audio". Assim que detectar um novo .wav, verifica se é 16kHz e envia para a API da Groq (Modelo Whisper)[cite: 206]. Retorna o texto em PT-BR, salva em .json e deleta o áudio original[cite: 207].
+
+MÓDULO 6: Cérebro IA (`cerebro_ia.py`)
+Lê o .json com a transcrição, processa a intenção do usuário usando o LLama 3.1 e cruza dados com a planilha de estoque CSV[cite: 223, 224]. Envia a resposta de texto final para a porta de voz (5006).
+
+MÓDULO 7: Síntese de Voz TTS (`servidor_fala.py`)
+Converte texto recebido na porta 5006 em áudio via gTTS[cite: 91]. Avisa a porta 5007 e 5010 ("INICIOU_FALA") antes de tocar, trava a execução até o som acabar, e avisa "TERMINOU_FALA" no final[cite: 92].
+
+SUPERVISOR GERAL (`supervisor_geral.py`)
+É o gerente. Usa `subprocess` para rodar todos os scripts em paralelo no Windows[cite: 94]. Monitora RAM e CPU a cada 10 segundos via `psutil`[cite: 95]. Se um processo cai, ele reinicia. Se um terminal fica 20 segundos congelado, ele mata a thread e a reinicia[cite: 96].
+
+================================================================================
+4. FLUXOGRAMAS DO SISTEMA
+================================================================================
+
+O FLUXOGRAMA DEFINITIVO DA TESE:
+[ 1. angulo5.py ] 
+   (Detecção Visual -> Envia Nome e Distância)
+       |
+       v [cite: 221]
+[ 2. gravador_inteligente.py ] 
+   (Ouve som alto? Alguém na câmera? -> Grava WAV)
+       |
+       v [cite: 222]
+[ 3. transcritor.py ] 
+   (Lê WAV -> Envia p/ Groq/Whisper -> Salva JSON)
+       |
+       v [cite: 223]
+[ 4. cerebro_ia.py ] 
+   (Lê JSON -> LLama3 + Planilha CSV -> Gera Resposta)
+       |
+       v [cite: 224]
+[ 5. servidor_fala.py ]
+   (Recebe Resposta -> Gera Áudio -> Toca no auto-falante)
+       |
+       v [cite: 225]
+[ 6. interface3.py ]
+   (Recebe Status -> Anima os olhos e a boca)
+
+
+FILTRO DE SANIDADE ANTI-CRASH (No Cérebro IA):
+[ Retorno do LLama3 ]
+             |
+             v [cite: 226]
+   +-------------------+
+   | Filtro de Texto   | [cite: 227]
+   +-------------------+
+             |
+      Contém "error"?
+        /          \ [cite: 228]
+    (SIM)         (NÃO)
+     /              \
+[Fala Padrão]     [Fala Original]
+"Tive falha"      "Resistor na caixa 3"
+     \              /
+      v            v
+  [ servidor_fala.py ] [cite: 229]
+
+
+================================================================================
+5. ROTINA E ATALHOS ÚTEIS
+================================================================================
+Sempre que você ligar o computador para trabalhar ou no dia da apresentação, a sua rotina será:
+
+cd C:\Users\gonca\OneDrive\Desktop\TCC\TCC7 [cite: 230]
+venv\Scripts\activate [cite: 230]
+python supervisor_geral.py
+
+Outros atalhos:
+pip install -r requirements.txt (Para instalar tudo em uma máquina nova) [cite: 230]
+python escutar.py (Para testes avulsos) [cite: 230]
